@@ -581,7 +581,7 @@ onclick="setChrono(60)">1h Devoir</button>
         </div>
     </div>
     <script>
-        const WHATSAPP_NUMERO = "2250711585123";
+        const WHATSAPP_NUMERO = "";
         let utilisateur = JSON.parse(localStorage.getItem("moyapp_user")) || null;
         let estDebloque = localStorage.getItem("moyapp_unlocked") === "true";
         let matieres = JSON.parse(localStorage.getItem("moyapp_matieres")) || [];
@@ -1741,7 +1741,39 @@ function calculerAnnuelle() {
                 if (t === "OK") btn.onclick = () => { cEgal(); };
             });
             majAffCurseur();
-            
+
+            // --- 100% TIKTOK @cdx_18 + BANDEAU "ESSAI TERMINÉ" ---
+            setInterval(() => {
+                document.querySelectorAll("p, div, span").forEach(el => {
+                    if (el.children.length === 0 && el.textContent.includes("1. Paiement Mobile")) {
+                        el.innerHTML = '<b>1. Activation en ligne :</b> Appuie sur le bouton bleu ci-dessous pour ouvrir mon profil <b>TikTok (@cdx_18)</b>, clique sur <b>Message</b> et envoie ton <b>ID Client</b> pour régler <b>1 000 FCFA (ou 2 €)</b>.';
+                    }
+                });
+                document.querySelectorAll("button, a").forEach(btn => {
+                    if (btn.textContent.includes("Payer") || btn.textContent.includes("@cdx_18") || (btn.href && btn.href.includes("wa.me"))) {
+                        btn.innerText = "📩 M'envoyer un Message sur TikTok (@cdx_18)";
+                                                btn.onclick = (e) => {
+                            e.preventDefault();
+                            let idTxt = document.body.innerText.match(/ID Client Unique\s*:\s*(\d+)/);
+                            let numId = idTxt ? idTxt.at(1) : "";
+                            let msg = numId ? "Salut CØDEX, je veux activer NexNote ! Mon ID Client est : " + numId : "Salut CØDEX, je veux activer NexNote !";
+                            if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+                            alert("✅ Ton message avec l'ID Client (" + numId + ") est copié ! Appuie sur 'Message' sur mon profil TikTok (@cdx_18) et fais Coller.");
+                            window.location.href = "https://www.tiktok.com/@cdx_18?_r=1&_t=ZS-9BnGFFjTv9j";
+                        };
+
+                        let carte = btn.parentElement;
+                        if (carte && !carte.querySelector(".badge-essai-fini")) {
+                            let badge = document.createElement("div");
+                            badge.className = "badge-essai-fini";
+                            badge.innerText = "⏳ Ton essai gratuit de 48h est terminé";
+                            badge.style.cssText = "margin-top:14px;padding:8px 12px;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;border-radius:10px;font-size:12px;font-weight:800;text-align:center;";
+                            carte.appendChild(badge);
+                        }
+                    }
+                });
+            }, 1500);
+
                     })();
 
 
