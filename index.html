@@ -286,7 +286,7 @@
                         <div id="vue-5" class="view-section hidden">
                 <div class="casio-screen">
                     <div class="casio-top-bar">
-                        <span><strong>CASIO</strong> <span style="opacity:0.7;">fx-991ES PLUS</span></span>
+                        <span><strong>NEXNOTE</strong> <span style="opacity:0.7;">CALC PRO</span></span>
                         <div style="display:flex; gap:5px; align-items:center;">
                             <button onclick="toggleAngle()" id="angleBadge" style="background:var(--bg-card); color:var(--accent); border:1px solid var(--border-color); border-radius:4px; padding:1px 6px; font-size:10px; font-weight:800;">DEG [D]</button>
                             <span id="shiftInd" class="shift-badge">SHIFT</span>
@@ -711,7 +711,11 @@ document.getElementById(id).classList.remove("hidden");        history.pushState
         function verifierEtat() {
             if (!utilisateur) { document.getElementById("ecranConnexion").classList.remove("hidden"); return; }
             document.getElementById("ecranConnexion").classList.add("hidden");
-            if (!estDebloque) {
+            if (!localStorage.getItem("nexnote_debut_essai")) {
+                localStorage.setItem("nexnote_debut_essai", Date.now().toString());
+            }
+            let essaiActif = (Date.now() - Number(localStorage.getItem("nexnote_debut_essai"))) < (2 * 24 * 60 * 60 * 1000);
+            if (!estDebloque && !essaiActif) {
                 document.getElementById("ecranWave").classList.remove("hidden");
                 document.getElementById("afficheIdClient").innerText = obtenirIdClient(utilisateur.email);
             } else {
@@ -1295,7 +1299,6 @@ document.getElementById(id).classList.remove("hidden");        history.pushState
                         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
                             <label class="btn-mini" style="cursor:pointer; border-color:var(--accent); color:var(--accent);">📷 Caméra<input type="file" accept="image/*" capture="environment" style="display:none;" onchange="ajouterPhotoRev(${i}, this)"></label>
                             <label class="btn-mini" style="cursor:pointer; border-color:var(--accent); color:var(--accent);">🖼️ Galerie<input type="file" accept="image/*" style="display:none;" onchange="ajouterPhotoRev(${i}, this)"></label>
-                            <label class="btn-mini" style="cursor:pointer; border-color:var(--accent); color:var(--accent);">📄 PDF<input type="file" accept="application/pdf" style="display:none;" onchange="ajouterPdfRev(${i}, this)"></label>
                         </div>
                         ${d.fiches.map((f, fIdx) => `
                             <div style="background:var(--bg-input); border:none; padding:2px; padding:8px; margin-bottom:6px; position:relative;">
@@ -1414,31 +1417,38 @@ function calculerAnnuelle() {
         function toggleChrono() {
             if (chronoTimer) { clearInterval(chronoTimer); chronoTimer = null; document.getElementById("btnChrono").innerText = "▶ Reprendre"; return; }
             document.getElementById("btnChrono").innerText = "⏸ Pause";
-            chronoTimer = setInterval(() => {
-                if (chronoSec > 0) { chronoSec--; majChronoAff(); }
-                else { clearInterval(chronoTimer); chronoTimer = null; document.getElementById("btnChrono").innerText = "▶ Démarrer"; jouerSonnerieForte(); alert("⏰ Temps écoulé ! Bravo pour ta session !"); }
+                clearInterval(chronoTimer);
+                let finChrono = Date.now() + chronoSec * 1000;
+                chronoTimer = setInterval(() => {
+                    chronoSec = Math.max(0, Math.round((finChrono - Date.now()) / 1000));
+                    majChronoAff();
+                    if (chronoSec <= 0) {
+                        clearInterval(chronoTimer); chronoTimer = null;
+                        document.getElementById("btnChrono").innerText = "▶ Démarrer";
+                        jouerSonnerieForte(); alert("⏰ Temps écoulé ! Bravo pour ta session !");
+                    }
+                }, 250);
+            }
+            function resetChrono() { setChrono(chronoInit / 60); }
 
-            }, 1000);
-        }
-        function resetChrono() { setChrono(chronoInit / 60); }
+            let flashScore = 0, flashTemps = 30, flashTimer = null, flashBon = 0;
+            let bestFlash = Number(localStorage.getItem("nexnote_flash_best")) || 0;
+            if (document.getElementById("flashBest")) document.getElementById("flashBest").innerText = "Record : " + bestFlash;
 
-        let flashScore = 0, flashTemps = 30, flashTimer = null, flashBon = 0;
-        let bestFlash = Number(localStorage.getItem("nexnote_flash_best") || 0);
-        if (document.getElementById("flashBest")) document.getElementById("flashBest").innerText = "Record : " + bestFlash;
-
-        function lancerFlash() {
-            clearInterval(flashTimer); flashScore = 0; flashTemps = 30;
-            nouvelleQFlash();
-            flashTimer = setInterval(() => {
-                flashTemps--;
-                document.getElementById("flashInfo").innerText = "⏱️ " + flashTemps + "s • Score : " + flashScore;
-                if (flashTemps <= 0) {
-                    clearInterval(flashTimer);
-                    if (flashScore > bestFlash) { bestFlash = flashScore; localStorage.setItem("nexnote_flash_best", bestFlash); document.getElementById("flashBest").innerText = "Record : " + bestFlash; }
-                    document.getElementById("flashQ").innerText = "Terminé ! Score : " + flashScore;
-                    document.getElementById("flashOpts").innerHTML = '<button class="btn-add" style="width:100%; grid-column:span 2; font-size:14px;" onclick="lancerFlash()">🔄 Rejouer</button>';
-                }
-            }, 1000);
+            function lancerFlash() {
+                clearInterval(flashTimer); flashScore = 0; flashTemps = 30;
+                let finFlash = Date.now() + 30000;
+                nouvelleQFlash();
+                flashTimer = setInterval(() => {
+                    flashTemps = Math.max(0, Math.ceil((finFlash - Date.now()) / 1000));
+                    document.getElementById("flashInfo").innerText = "⏱️ " + flashTemps + "s • Score : " + flashScore;
+                    if (flashTemps <= 0) {
+                        clearInterval(flashTimer);
+                        if (flashScore > bestFlash) { bestFlash = flashScore; localStorage.setItem("nexnote_flash_best", bestFlash); document.getElementById("flashBest").innerText = "Record : " + bestFlash; }
+                        document.getElementById("flashQ").innerText = "Terminé ! Score : " + flashScore;
+                        document.getElementById("flashOpts").innerHTML = '<button class="btn-add" style="width:100%; grid-column:span 2; font-size:14px;" onclick="lancerFlash()">🔄 Rejouer</button>';
+                    }
+                }, 200);
         }
         function nouvelleQFlash() {
             let a = Math.floor(Math.random() * 15) + 3, b = Math.floor(Math.random() * 12) + 2, op = Math.random() > 0.4 ? "+" : "×";
@@ -1460,11 +1470,12 @@ function calculerAnnuelle() {
             if (!refEnCours) {
                 refEnCours = true; refDebut = performance.now();
                 btn.innerText = "⏹ STOP !"; btn.style.background = "#ef4444"; msg.innerText = "Vise " + refCible.toFixed(2) + " s...";
+                clearInterval(refTimer);
                 refTimer = setInterval(() => {
                     let t = (performance.now() - refDebut) / 1000;
                     aff.innerText = t.toFixed(2) + " s";
                     if (t > 9.99) { clearInterval(refTimer); refEnCours = false; btn.innerText = "▶ Rejouer"; btn.style.background = ""; msg.innerText = "Trop tard !"; nouvelleCibleRef(); }
-                }, 15);
+                }, 30);
             } else {
                 clearInterval(refTimer); refEnCours = false;
                 let finalT = (performance.now() - refDebut) / 1000;
@@ -1497,13 +1508,14 @@ function calculerAnnuelle() {
                 document.querySelectorAll("div, p, span").forEach(el => {
                     if (el.children.length <= 2 && el.textContent.includes("Priorité détectée sur undefined")) {
                         let mats = (typeof matieres !== "undefined" && matieres.length) ? matieres : [];
-                        let top = mats.reduce((a, b) => ((Number(b.coef || b.coeff || 1) > Number(a.coef || a.coeff || 1)) ? b : a), mats[0] || {});
+                            let top = mats.reduce((a, b) => ((Number(b.coef || b.coeff || 1) > Number(a.coef || a.coeff || 1)) ? b : a), mats[0] || {});
+
                         let nomMat = top.nom || top.matiere || top.name || "Maths";
                         let coefMat = top.coef || top.coeff || "4";
                         el.innerHTML = `<b>Coach :</b> Mise en priorité sur <b>${nomMat}</b> (Coef ${coefMat}) pour faire décoller ta moyenne !`;
                     }
                 });
-            }, 200);
+            }, 15000);
 
 
 
@@ -1682,12 +1694,59 @@ function calculerAnnuelle() {
                             boite.appendChild(btn);
                         }
                     }
-                });
-            }, 300);
-        })();
+            });
+            }, 500);
+            // --- CURSEUR CASIO (◄ ►) + HISTORIQUE (▲ ▼) ---
+            let curPos = 0, casioHist = [], histIdx = -1;
+            const majAffCurseur = () => {
+                let el = document.getElementById("casioExpr");
+                if (!el) return;
+                if (!casioRaw) { el.innerHTML = '<span style="color:#f59e0b;font-weight:900;">|</span>0'; return; }
+                let g = casioRaw.slice(0, curPos), d = casioRaw.slice(curPos);
+                el.innerHTML = g + '<span style="color:#f59e0b;font-weight:900;">|</span>' + d;
+            };
+
+            const origCAdd = window.cAdd, origCDel = window.cDel, origCClear = window.cClear, origMaj = window.majCasio;
+            window.cAdd = function(v) {
+                casioRaw = casioRaw.slice(0, curPos) + v + casioRaw.slice(curPos);
+                curPos += v.length;
+                origMaj(false); majAffCurseur();
+            };
+            window.cDel = function() {
+                if (curPos > 0) {
+                    casioRaw = casioRaw.slice(0, curPos - 1) + casioRaw.slice(curPos);
+                    curPos--;
+                }
+                origMaj(false); majAffCurseur();
+            };
+            window.cClear = function() { curPos = 0; histIdx = -1; origCClear(); majAffCurseur(); };
+            window.majCasio = function(valider) {
+                origMaj(valider);
+                if (valider && casioRaw && casioHist[casioHist.length - 1] !== casioRaw) {
+                    casioHist.push(casioRaw); histIdx = casioHist.length;
+                }
+                majAffCurseur();
+            };
+
+            document.querySelectorAll("button").forEach(btn => {
+                let t = btn.textContent.trim();
+                if (t === "◄" || t === "◀") btn.onclick = () => { curPos = Math.max(0, curPos - 1); majAffCurseur(); };
+                if (t === "►" || t === "▶") btn.onclick = () => { curPos = Math.min(casioRaw.length, curPos + 1); majAffCurseur(); };
+                if (t === "▲") btn.onclick = () => {
+                    if (casioHist.length && histIdx > 0) { histIdx--; casioRaw = casioHist[histIdx]; curPos = casioRaw.length; origMaj(false); majAffCurseur(); }
+                };
+                if (t === "▼") btn.onclick = () => {
+                    if (casioHist.length && histIdx < casioHist.length - 1) { histIdx++; casioRaw = casioHist[histIdx]; curPos = casioRaw.length; origMaj(false); majAffCurseur(); }
+                };
+                if (t === "OK") btn.onclick = () => { cEgal(); };
+            });
+            majAffCurseur();
+            
+                    })();
+
+
 
         verifierEtat();
     </script>
 </body>
 </html>
-
